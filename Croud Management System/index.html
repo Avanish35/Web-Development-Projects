@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eventr - Ultimate Event Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  
+  <!-- Quill JS for Rich Text -->
+  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+  <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+  
+  <!-- Sortable JS for Kanban Board -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+  
+  <!-- Chart.js for Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+  <!-- Alert Banner -->
+  <div id="alertBanner" class="alert-banner hidden">
+    <i class="ph-fill ph-bell-ringing"></i>
+    <span id="alertMessage">You have an upcoming event soon!</span>
+    <button onclick="document.getElementById('alertBanner').classList.add('hidden')"><i class="ph ph-x"></i></button>
+  </div>
+
+  <!-- Auth Container -->
+  <div id="authContainer" class="auth-container">
+    <div class="auth-card">
+      <div class="logo" style="justify-content: center; margin-bottom: 24px; font-size: 28px;">
+        <i class="ph-fill ph-calendar-star"></i>
+        <span>Eventr.</span>
+      </div>
+      
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchAuthMode('login')">Log In</button>
+        <button class="auth-tab" id="tabSignup" onclick="switchAuthMode('signup')">Sign Up</button>
+      </div>
+
+      <div id="authForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="authEmail" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="authPassword" placeholder="••••••••">
+        </div>
+        <button class="primary-btn full-width" id="authSubmitBtn" onclick="handleAuthSubmit()">Log In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Event View -->
+  <div id="publicViewContainer" class="public-view-container hidden">
+    <div class="public-event-card">
+      <div class="public-header">
+        <h2 id="publicEventTitle">Event Title</h2>
+        <span id="publicEventCategory" class="card-badge">Category</span>
+      </div>
+      <div class="public-meta">
+        <div class="public-meta-item">
+          <i class="ph ph-calendar-blank"></i>
+          <span id="publicEventDate">Date</span>
+        </div>
+        <div class="public-meta-item">
+          <i class="ph ph-clock"></i>
+          <span id="publicEventTime">Time</span>
+        </div>
+        <div class="public-meta-item">
+          <i class="ph ph-map-pin"></i>
+          <span id="publicEventLocation">Location</span>
+        </div>
+        <div class="public-meta-item hidden" id="publicWeatherWrapper">
+          <i class="ph ph-cloud-sun"></i>
+          <span id="publicEventWeather">Loading weather...</span>
+        </div>
+      </div>
+      <div class="public-description" id="publicEventDesc"></div>
+      <div class="public-attendees" id="publicEventAttendees"></div>
+      <div style="margin-top: 32px; text-align: center;">
+        <button class="primary-btn outline" onclick="window.location.href = window.location.pathname">
+          <i class="ph ph-calendar-star"></i> Create your own events on Eventr
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="appContainer" class="app-container hidden">
+    
+    <aside class="sidebar">
+      <div class="logo">
+        <i class="ph-fill ph-calendar-star"></i>
+        <span>Eventr.</span>
+      </div>
+      <nav>
+        <button class="nav-item active" id="navDashboard"><i class="ph ph-squares-four"></i> Dashboard</button>
+        <button class="nav-item" id="navBoard"><i class="ph ph-kanban"></i> Board View</button>
+        <button class="nav-item" id="navCalendar"><i class="ph ph-calendar-blank"></i> Calendar</button>
+        <button class="nav-item" id="navMyEvents"><i class="ph ph-calendar-check"></i> My Events</button>
+        <button class="nav-item" id="navSettings"><i class="ph ph-gear"></i> Settings</button>
+        <button class="nav-item danger-text" id="navLogout" onclick="handleLogout()" style="margin-top: 32px;"><i class="ph ph-sign-out"></i> Log Out</button>
+      </nav>
+      <div class="theme-toggle">
+        <button id="toggleMode"><i class="ph ph-sun"></i> Light Mode</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="top-header">
+        <div class="search-bar">
+          <i class="ph ph-magnifying-glass"></i>
+          <input type="text" id="search" placeholder="Search events..." onkeyup="searchEvent()">
+        </div>
+        <button class="primary-btn" id="openAddModalBtn">
+          <i class="ph ph-plus"></i> New Event
+        </button>
+      </header>
+
+      <!-- Dashboard View -->
+      <div id="dashboardView">
+        <div id="countdownBanner" class="alert-banner hidden" style="background: var(--accent-color); color: white; margin-bottom: 24px;">
+          <i class="ph-fill ph-timer"></i>
+          <span id="countdownMessage">Next event starts in...</span>
+        </div>
+        <section class="dashboard-stats" id="dashboardStatsSection">
+          <div class="stat-card">
+            <div class="stat-icon" style="background: rgba(99, 102, 241, 0.1); color: #6366f1;"><i class="ph ph-calendar-blank"></i></div>
+            <div class="stat-info"><h3 id="totalEventsCount">0</h3><p>Total Events</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981;"><i class="ph ph-clock-countdown"></i></div>
+            <div class="stat-info"><h3 id="upcomingEventsCount">0</h3><p>Upcoming</p></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b;"><i class="ph ph-users"></i></div>
+            <div class="stat-info"><h3 id="pastEventsCount">0</h3><p>Past Events</p></div>
+          </div>
+        </section>
+
+        <section class="dashboard-charts hidden" id="dashboardChartsSection" style="padding: 0 40px 30px;">
+          <div class="settings-card" style="margin-top: 0; display: flex; flex-direction: column; align-items: center;">
+            <h3 style="margin-bottom: 16px; align-self: flex-start;">Category Distribution</h3>
+            <div style="height: 250px; width: 100%; display: flex; justify-content: center;">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <section class="events-section">
+          <div class="section-header">
+            <h2 id="eventsHeading">All Events</h2>
+            <div class="filters">
+              <select id="sortFilter" onchange="filterEvents()">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="az">A-Z</option>
+                <option value="za">Z-A</option>
+              </select>
+              <select id="categoryFilter" onchange="filterEvents()">
+                <option value="All">All Categories</option>
+                <option value="Work">Work</option>
+                <option value="Personal">Personal</option>
+                <option value="Meetup">Meetup</option>
+                <option value="Workshop">Workshop</option>
+              </select>
+            </div>
+          </div>
+          
+          <div id="eventList" class="event-grid"></div>
+          
+          <div id="emptyState" class="empty-state hidden">
+            <i class="ph-duotone ph-calendar-x"></i>
+            <h3>No events found</h3>
+            <p>Get started by creating your first event.</p>
+            <button class="primary-btn outline" onclick="document.getElementById('openAddModalBtn').click()">
+              <i class="ph ph-plus"></i> Create Event
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Board View -->
+      <div id="boardView" class="hidden view-section">
+        <div class="section-header" style="margin-bottom: 24px;">
+          <h2>Kanban Board</h2>
+          <p style="color: var(--text-secondary); font-size: 14px;">Drag and drop events to organize them.</p>
+        </div>
+        <div class="kanban-board">
+          <div class="kanban-col">
+            <h3 class="col-title upcoming">Upcoming</h3>
+            <div class="kanban-list" id="kbUpcoming"></div>
+          </div>
+          <div class="kanban-col">
+            <h3 class="col-title in-progress">In Progress</h3>
+            <div class="kanban-list" id="kbInProgress"></div>
+          </div>
+          <div class="kanban-col">
+            <h3 class="col-title past">Past</h3>
+            <div class="kanban-list" id="kbPast"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Calendar View -->
+      <div id="calendarView" class="hidden view-section">
+        <div class="calendar-header">
+          <button class="btn-icon" id="prevMonth"><i class="ph ph-caret-left"></i></button>
+          <h2 id="calendarMonthYear">Month Year</h2>
+          <button class="btn-icon" id="nextMonth"><i class="ph ph-caret-right"></i></button>
+        </div>
+        <div class="calendar-grid">
+          <div class="days-container">
+            <div class="weekday">Sun</div><div class="weekday">Mon</div><div class="weekday">Tue</div>
+            <div class="weekday">Wed</div><div class="weekday">Thu</div><div class="weekday">Fri</div>
+            <div class="weekday">Sat</div>
+          </div>
+          <!-- Days injected by JS -->
+          <div id="calendarDays" class="days-container"></div>
+        </div>
+      </div>
+
+      <!-- Settings View -->
+      <div id="settingsView" class="hidden view-section">
+        <h2>Settings</h2>
+        <p style="margin-top: 10px; color: var(--text-secondary);">Manage your application preferences and data.</p>
+        
+        <div class="settings-card">
+          <h3>Theme Accent</h3>
+          <p>Choose your preferred primary color for the application.</p>
+          <div class="theme-swatches" style="display: flex; gap: 12px; margin-top: 16px;">
+            <button class="color-swatch" style="background: #6366f1; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;" onclick="setThemeColor('#6366f1', '#4f46e5')" title="Indigo"></button>
+            <button class="color-swatch" style="background: #10b981; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;" onclick="setThemeColor('#10b981', '#059669')" title="Emerald"></button>
+            <button class="color-swatch" style="background: #f43f5e; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;" onclick="setThemeColor('#f43f5e', '#e11d48')" title="Rose"></button>
+            <button class="color-swatch" style="background: #f59e0b; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;" onclick="setThemeColor('#f59e0b', '#d97706')" title="Amber"></button>
+            <button class="color-swatch" style="background: #8b5cf6; width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;" onclick="setThemeColor('#8b5cf6', '#7c3aed')" title="Violet"></button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>Data Management</h3>
+          <p>Export your events to a file, or import an existing backup.</p>
+          <div style="display: flex; gap: 16px; margin-top: 16px;">
+            <button class="primary-btn outline" onclick="exportData()"><i class="ph ph-download-simple"></i> Download Backup</button>
+            <label class="primary-btn outline" style="cursor: pointer;">
+              <i class="ph ph-upload-simple"></i> Restore Backup
+              <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card danger">
+          <h3>Danger Zone</h3>
+          <p>This will permanently delete all your events. This action cannot be undone.</p>
+          <button class="primary-btn danger-btn" onclick="clearAllData()">
+            <i class="ph ph-warning"></i> Clear All Data
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add/Edit Event Modal -->
+  <div id="eventModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Create New Event</h2>
+        <button class="close-modal" id="closeModalBtn"><i class="ph ph-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="eventId">
+        <div class="form-group">
+          <label>Event Name</label>
+          <input type="text" id="title" placeholder="E.g., Product Launch">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="date">
+          </div>
+          <div class="form-group">
+            <label>Time (Optional)</label>
+            <input type="time" id="time">
+          </div>
+          <div class="form-group">
+            <label>Category</label>
+            <select id="category">
+              <option value="Work">Work</option>
+              <option value="Personal">Personal</option>
+              <option value="Meetup">Meetup</option>
+              <option value="Workshop">Workshop</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Repeat</label>
+            <select id="recurrence">
+              <option value="none">None</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Location (Optional)</label>
+          <input type="text" id="location" placeholder="E.g., Zoom or New York">
+        </div>
+        <div class="form-group">
+          <label>Attendees (Optional, comma separated names)</label>
+          <input type="text" id="attendees" placeholder="E.g., Alice, Bob, Charlie">
+        </div>
+        <div class="form-group">
+          <label>Co-Hosts (Optional, comma separated emails)</label>
+          <input type="email" id="coHosts" placeholder="friend@example.com">
+        </div>
+        <div class="form-group">
+          <label>Sub-tasks</label>
+          <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <input type="text" id="newTaskInput" placeholder="E.g., Book DJ" style="flex:1;">
+            <button class="primary-btn outline" onclick="addTaskToMemory(document.getElementById('newTaskInput').value); document.getElementById('newTaskInput').value='';" style="width:auto;"><i class="ph ph-plus"></i></button>
+          </div>
+          <ul id="taskList" style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px;"></ul>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <div id="quillEditor" style="height: 120px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px;"></div>
+        </div>
+        <button class="primary-btn full-width" onclick="saveEventData()">Save Event</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Modal -->
+  <div id="mapModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 800px; height: 60vh;">
+      <div class="modal-header">
+        <h2 id="mapModalTitle">Location</h2>
+        <button class="close-modal" id="closeMapModalBtn"><i class="ph ph-x"></i></button>
+      </div>
+      <div class="modal-body" style="padding: 0; height: calc(100% - 73px);">
+        <iframe id="mapIframe" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">
+    <i class="ph-fill ph-check-circle" id="toastIcon"></i>
+    <span id="toastMsg">Message</span>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
